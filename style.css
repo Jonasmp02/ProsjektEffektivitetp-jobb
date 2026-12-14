@@ -1,0 +1,272 @@
+/* style.css – grunnstyling. Farger og finpuss kommer til slutt. */
+
+/* ---------- Grunnlag ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box; /* padding regnes inn i bredden – enklere layout */
+}
+
+/* Viktig: uten denne kan "display: flex" o.l. overstyre hidden-attributtet */
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --bakgrunn: #111;
+  --kort: #222;
+  --tekst: #fff;
+  --dempet: #bbb;
+  --gronn: #1a8f3c;
+  --gronn-mork: #136b2d;
+  --gul: #ffd400;
+  --kant: #555;
+  --knapp-hoyde: 4rem; /* ca. 64 px – lett å treffe med hansker */
+}
+
+html {
+  font-size: 20px; /* alt i rem skalerer ut fra denne */
+}
+
+body {
+  margin: 0;
+  background: var(--bakgrunn);
+  color: var(--tekst);
+  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  line-height: 1.3;
+}
+
+section {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1 {
+  font-size: 2rem;
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+  color: var(--dempet);
+  margin: 1.5rem 0 0.5rem;
+}
+
+label {
+  display: block;
+  font-size: 1.2rem;
+  margin-bottom: 0.4rem;
+}
+
+/* ---------- Knapper og felt ---------- */
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: var(--knapp-hoyde);
+  padding: 0 1.5rem;
+  font-size: 1.3rem;
+  font-weight: bold;
+  background: #444;
+  border: 3px solid var(--kant);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  touch-action: manipulation; /* fjerner dobbelttrykk-zoom og forsinkelse */
+}
+
+button:active {
+  transform: scale(0.97); /* tydelig tilbakemelding på trykk */
+}
+
+input[type="text"],
+input[type="password"] {
+  width: 100%;
+  min-height: var(--knapp-hoyde);
+  padding: 0 1rem;
+  font-size: 1.5rem;
+  background: #fff;
+  color: #000;
+  border: 3px solid var(--kant);
+  border-radius: 0.5rem;
+}
+
+/* Tydelig fokusmarkering – viktig når man bruker tastatur/kontroller */
+:focus-visible,
+input:focus {
+  outline: 4px solid var(--gul);
+  outline-offset: 2px;
+}
+
+.knapp-gronn {
+  background: var(--gronn);
+  border-color: var(--gronn-mork);
+}
+
+/* ---------- Innlogging ---------- */
+fieldset {
+  border: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+}
+
+legend {
+  font-size: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.rolle-knapper {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+/* Skjul selve radioknappen visuelt, men behold den for tastatur og skjermleser */
+.rolle-valg input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+/* <span> ser ut som en stor knapp */
+.rolle-valg span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 6rem;
+  font-size: 1.5rem;
+  font-weight: bold;
+  background: var(--kort);
+  border: 3px solid var(--kant);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+/* Valgt rolle: fylt og tydelig */
+.rolle-valg input:checked + span {
+  background: var(--gul);
+  color: #000;
+  border-color: var(--gul);
+}
+
+.rolle-valg input:focus-visible + span {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+
+#login-skjema button[type="submit"] {
+  width: 100%;
+  margin-top: 1rem;
+}
+
+#login-feil {
+  color: #ff6b6b;
+  font-size: 1.2rem;
+  min-height: 1.5em; /* holder plass så layouten ikke hopper */
+}
+
+/* ---------- Topplinje på plukker/truck ---------- */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+header h1 {
+  margin: 0;
+}
+
+/* ---------- Bestillingsfelt (plukker) ---------- */
+.bestill-rad {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.bestill-rad input {
+  flex: 1;          /* feltet tar all ledig plass */
+  min-width: 0;     /* lar feltet krympe på smal skjerm */
+  min-height: 5rem;
+  font-size: 2.5rem;
+  font-weight: bold;
+  letter-spacing: 0.1em;
+}
+
+.bestill-rad button {
+  min-height: 5rem;
+  min-width: 7rem;
+  font-size: 1.6rem;
+}
+
+/* ---------- Lister som kort ---------- */
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.liste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* nummer til venstre, knapp til høyre */
+  gap: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: var(--kort);
+  border: 2px solid var(--kant);
+  border-radius: 0.5rem;
+}
+
+.liste .nummer {
+  font-size: 2rem;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere; /* lange numre bryter i stedet for å sprenge kortet */
+}
+
+.liste li button {
+  flex-shrink: 0; /* knappen skal aldri klemmes */
+  min-width: 7rem;
+}
+
+/* "Sist levert" er sekundær info: mindre og dempet */
+.liste-levert li {
+  padding: 0.5rem 1rem;
+  color: var(--dempet);
+}
+
+.liste-levert .nummer {
+  font-size: 1.4rem;
+}
+
+.liste-levert .tid {
+  font-size: 1.1rem;
+}
+
+/* Tom liste: vis en hjelpetekst i stedet for ingenting */
+.liste:empty::before {
+  content: "Ingen";
+  display: block;
+  padding: 1rem;
+  color: var(--dempet);
+  font-style: italic;
+}
+
+/* ---------- Liten skjerm ---------- */
+@media (max-width: 480px) {
+  html {
+    font-size: 17px;
+  }
+
+  .bestill-rad button {
+    min-width: 5.5rem;
+    padding: 0 1rem;
+  }
+}

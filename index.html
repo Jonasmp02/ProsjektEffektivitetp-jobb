@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lagerbestilling</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- type="module" gjør at vi kan bruke import senere (Firebase fra CDN) -->
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+
+  <!-- ============ 1. INNLOGGING ============ -->
+  <section id="login-skjerm">
+    <h1>Lagerbestilling</h1>
+
+    <form id="login-skjema">
+      <fieldset>
+        <legend>Hvem er du?</legend>
+        <!-- Radioknappene skjules visuelt; <span> stiles som store knapper -->
+        <div class="rolle-knapper">
+          <label class="rolle-valg">
+            <input type="radio" name="rolle" value="plukker" checked>
+            <span>Plukker</span>
+          </label>
+          <label class="rolle-valg">
+            <input type="radio" name="rolle" value="truck">
+            <span>Truckfører</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <label for="passord">Passord</label>
+      <input type="password" id="passord" autocomplete="current-password">
+
+      <button type="submit">Logg inn</button>
+      <!-- Feilmeldinger vises her (tom til vi trenger den) -->
+      <p id="login-feil" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- ============ 2. PLUKKER ============ -->
+  <section id="plukker-skjerm" hidden>
+    <header>
+      <h1>Plukker</h1>
+      <button type="button" class="logg-ut">Logg ut</button>
+    </header>
+
+    <form id="bestill-skjema">
+      <label for="varenummer">Varenummer</label>
+      <div class="bestill-rad">
+        <!-- inputmode="numeric" ber om talltastatur; verdien lagres likevel som tekst.
+             Enter i feltet sender skjemaet automatisk fordi det ligger i en <form>. -->
+        <input type="text" id="varenummer" inputmode="numeric" autocomplete="off" maxlength="12">
+        <button type="submit" id="send-knapp" class="knapp-gronn">Send</button>
+      </div>
+    </form>
+
+    <h2>Mine ventende</h2>
+    <ul id="plukker-ventende" class="liste">
+      <!-- MIDLERTIDIG eksempel for å se stylingen – fjernes i steg 3 -->
+      <li><span class="nummer">643275</span><button type="button" class="knapp-angre">Angre</button></li>
+    </ul>
+
+    <h2>Sist levert</h2>
+    <ul id="plukker-levert" class="liste liste-levert">
+      <!-- MIDLERTIDIG eksempel – fjernes i steg 3 -->
+      <li><span class="nummer">512904</span><span class="tid">10:42</span></li>
+    </ul>
+  </section>
+
+  <!-- ============ 3. TRUCKFØRER ============ -->
+  <section id="truck-skjerm" hidden>
+    <header>
+      <h1>Truckfører</h1>
+      <button type="button" class="logg-ut">Logg ut</button>
+    </header>
+
+    <h2>Bestillinger</h2>
+    <ul id="truck-bestillinger" class="liste">
+      <!-- MIDLERTIDIG eksempel – fjernes i steg 3 -->
+      <li><span class="nummer">643275</span><button type="button" class="knapp-gronn">Gjort</button></li>
+    </ul>
+
+    <h2>Sist levert</h2>
+    <ul id="truck-levert" class="liste liste-levert">
+      <!-- MIDLERTIDIG eksempel – fjernes i steg 3 -->
+      <li><span class="nummer">512904</span><span class="tid">10:42</span></li>
+    </ul>
+  </section>
+
+</body>
+</html>
