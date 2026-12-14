@@ -53,8 +53,8 @@ Hele løsningen kjører gratis (GitHub Pages + Firebase Spark-planen).
 - [x] Grensesnitt for innlogging, plukker og truckfører
 - [x] Grunnleggende design tilpasset nettbrett
 - [x] Logikk for sending, angring og «gjort»
-- [ ] Firebase-innlogging og sanntidsdatabase
-- [ ] Sikkerhetsregler i Firestore
+- [x] Firebase-innlogging og sanntidsdatabase
+- [x] Sikkerhetsregler i Firestore
 - [ ] Publisering på GitHub Pages
 
 ## Planer videre

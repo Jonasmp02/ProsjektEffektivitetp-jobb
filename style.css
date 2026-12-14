@@ -169,6 +169,17 @@ legend {
   min-height: 1.5em; /* holder plass så layouten ikke hopper */
 }
 
+/* ---------- Feilbanner øverst ---------- */
+#feil-banner {
+  margin: 0;
+  padding: 1rem;
+  background: #b00020;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: bold;
+  text-align: center;
+}
+
 /* ---------- Topplinje på plukker/truck ---------- */
 header {
   display: flex;

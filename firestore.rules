@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Sikkerhetsregler for Lagerbestilling.
+// Limes inn i Firebase-konsollen: Firestore Database → Rules → Publish.
+// E-postene må stemme med BRUKERE i config.js.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function erPlukker() {
+      return request.auth != null && request.auth.token.email == "plukker@lager.no";
+    }
+
+    function erTruck() {
+      return request.auth != null && request.auth.token.email == "truckforer@lager.no";
+    }
+
+    match /bestillinger/{id} {
+
+      // Lese: bare de to kontoene våre (ikke hvem som helst som klarer å lage en konto).
+      allow read: if erPlukker() || erTruck();
+
+      // Opprette: bare plukker, bare status "ny", nøyaktig de fire feltene,
+      // varenummer som tekst med 1–12 siffer, og tidspunkt satt av serveren.
+      // (Når vi legger til "navn" senere, må det legges til i hasOnly-lista her.)
+      allow create: if erPlukker()
+        && request.resource.data.keys().hasOnly(["nummer", "status", "opprettet", "gjortTid"])
+        && request.resource.data.keys().hasAll(["nummer", "status", "opprettet", "gjortTid"])
+        && request.resource.data.nummer is string
+        && request.resource.data.nummer.matches("^[0-9]{1,12}$")
+        && request.resource.data.status == "ny"
+        && request.resource.data.opprettet == request.time
+        && request.resource.data.gjortTid == null;
+
+      // Angre: bare plukker, og bare mens bestillingen fortsatt er "ny".
+      allow delete: if erPlukker() && resource.data.status == "ny";
+
+      // Gjort: bare truckfører, bare fra "ny" til "gjort", og bare status og gjortTid
+      // får endres. gjortTid må være serverens tid.
+      allow update: if erTruck()
+        && resource.data.status == "ny"
+        && request.resource.data.status == "gjort"
+        && request.resource.data.gjortTid == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "gjortTid"]);
+    }
+
+    // Alt annet i databasen er stengt.
+  }
+}

@@ -1,70 +1,129 @@
-// app.js – steg 3: hele flyten med en lokal array i stedet for database.
+// app.js – steg 5: Firebase Authentication og Firestore.
 //
-// Fila er delt i to:
-//   1. DATALAG    – lagrer bestillinger. Byttes ut med Firestore i steg 5.
-//   2. VISNING    – tegner lister, håndterer knapper. Blir stående som den er.
-// Visningen snakker bare med datalaget gjennom fire funksjoner:
-//   leggTilBestilling, angreBestilling, merkSomGjort, lyttPaBestillinger
-// Så lenge de fire beholder samme "form", merker resten av koden ikke byttet.
+// Fila er delt i tre:
+//   1. FIREBASE   – oppstart av Firebase.
+//   2. DATALAG    – leggTilBestilling, angreBestilling, merkSomGjort, lyttPaBestillinger.
+//                   Samme funksjoner som i steg 3, men nå mot Firestore.
+//   3. VISNING    – tegner lister og håndterer knapper. Nesten uendret fra steg 3.
+
+// Firebase hentes rett fra Googles CDN – ingen npm, ingen byggesteg.
+// Alle tre filene MÅ ha samme versjonsnummer.
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  addDoc,
+  deleteDoc,
+  updateDoc,
+  query,
+  where,
+  orderBy,
+  limit,
+  onSnapshot,
+  serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+import { firebaseConfig, BRUKERE } from "./config.js";
 
 // =====================================================================
-// 1. DATALAG (lokal versjon)
+// 1. FIREBASE
 // =====================================================================
 
-// Hver bestilling ser slik ut (samme felt som i Firestore senere):
-//   { id, nummer: "643275", status: "ny" | "gjort", opprettet: Date, gjortTid: Date | null }
-// Senere kan vi legge til  navn: "Skruer 4x40"  – visningen viser det automatisk hvis det finnes.
-const bestillinger = [];
-let nesteId = 1;
-const lyttere = [];
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const bestillingerRef = collection(db, "bestillinger");
 
-// Kalles etter hver endring: gir alle lyttere en fersk kopi av lista.
-// Dette etterligner Firestores onSnapshot, som også kaller deg ved hver endring.
-function varsleLyttere() {
-  const kopi = bestillinger.map((b) => ({ ...b }));
-  lyttere.forEach((fn) => fn(kopi));
-}
+const ANTALL_SIST_LEVERT = 10;
 
+// =====================================================================
+// 2. DATALAG (Firestore)
+// =====================================================================
+
+// Dokumentene i "bestillinger" ser slik ut:
+//   { nummer: "643275", status: "ny" | "gjort", opprettet: Timestamp, gjortTid: Timestamp | null }
+// Senere kan vi legge til  navn: "Skruer 4x40"  – visningen viser det automatisk.
+// (Husk da å legge "navn" til i firestore.rules også.)
+
+// Alle tre returnerer et Promise, så visningen kan vise en feilmelding hvis det feiler.
 function leggTilBestilling(nummer) {
-  bestillinger.push({
-    id: String(nesteId++),
-    nummer,               // lagres som tekst, ikke tall – ledende nuller beholdes
+  return addDoc(bestillingerRef, {
+    nummer,                      // tekst, ikke tall – ledende nuller beholdes
     status: "ny",
-    opprettet: new Date(), // i Firestore: serverTimestamp()
+    opprettet: serverTimestamp(), // serverens klokke, ikke nettbrettets
     gjortTid: null,
   });
-  varsleLyttere();
 }
 
-// Angre = slette, men bare mens den fortsatt er "ny" (samme regel som i firestore.rules senere).
 function angreBestilling(id) {
-  const i = bestillinger.findIndex((b) => b.id === id && b.status === "ny");
-  if (i !== -1) bestillinger.splice(i, 1);
-  varsleLyttere();
+  // Regelen "bare hvis status er ny" håndheves av firestore.rules.
+  return deleteDoc(doc(db, "bestillinger", id));
 }
 
 function merkSomGjort(id) {
-  const b = bestillinger.find((b) => b.id === id && b.status === "ny");
-  if (b) {
-    b.status = "gjort";
-    b.gjortTid = new Date();
+  return updateDoc(doc(db, "bestillinger", id), {
+    status: "gjort",
+    gjortTid: serverTimestamp(),
+  });
+}
+
+// Gjør et Firestore-dokument om til samme form som i steg 3 (med vanlige Date-objekter).
+// serverTimestamps: "estimate" gir et anslag på tiden mens serveren ennå ikke har svart,
+// ellers ville opprettet/gjortTid vært null rett etter sending og sorteringen feilet.
+function tilBestilling(dokument) {
+  const data = dokument.data({ serverTimestamps: "estimate" });
+  return {
+    ...data,
+    id: dokument.id,
+    opprettet: data.opprettet?.toDate() ?? null,
+    gjortTid: data.gjortTid?.toDate() ?? null,
+  };
+}
+
+// Lytter på to spørringer og slår dem sammen til én liste:
+//   A) alle med status "ny"                    – det som venter
+//   B) de 10 med nyest gjortTid                – "Sist levert"
+// B filtrerer ikke på status, bare sorterer på ett felt. Da trenger vi ingen
+// sammensatt indeks, OG vi leser bare 10 dokumenter – ikke alle som noen gang er levert.
+// (Dokumenter med gjortTid = null havner sist; visningen filtrerer på status uansett.)
+function lyttPaBestillinger(fn, vedFeil) {
+  let nye = null;
+  let leverte = null;
+
+  function send() {
+    // Vent til begge har svart minst én gang, så første tegning er komplett.
+    if (nye === null || leverte === null) return;
+    const samlet = new Map();
+    leverte.forEach((b) => samlet.set(b.id, b));
+    nye.forEach((b) => samlet.set(b.id, b)); // "ny"-spørringen er fasit for ventende
+    fn([...samlet.values()]);
   }
-  varsleLyttere();
-}
 
-// Registrer en funksjon som får hele lista nå og ved hver endring.
-// Returnerer en "slutt å lytte"-funksjon, akkurat som onSnapshot.
-function lyttPaBestillinger(fn) {
-  lyttere.push(fn);
-  fn(bestillinger.map((b) => ({ ...b })));
-  return () => lyttere.splice(lyttere.indexOf(fn), 1);
+  const stoppA = onSnapshot(
+    query(bestillingerRef, where("status", "==", "ny")),
+    (snap) => { nye = snap.docs.map(tilBestilling); send(); },
+    vedFeil
+  );
+  const stoppB = onSnapshot(
+    query(bestillingerRef, orderBy("gjortTid", "desc"), limit(ANTALL_SIST_LEVERT)),
+    (snap) => { leverte = snap.docs.map(tilBestilling); send(); },
+    vedFeil
+  );
+
+  // Returnerer "slutt å lytte" for begge.
+  return () => { stoppA(); stoppB(); };
 }
 
 // =====================================================================
-// 2. VISNING
+// 3. VISNING
 // =====================================================================
-
-const ANTALL_SIST_LEVERT = 10;
 
 const skjermer = {
   login: document.getElementById("login-skjerm"),
@@ -74,6 +133,10 @@ const skjermer = {
 
 const varenummerFelt = document.getElementById("varenummer");
 const bestillMelding = document.getElementById("bestill-melding");
+const passordFelt = document.getElementById("passord");
+const loginFeil = document.getElementById("login-feil");
+const loginKnapp = document.querySelector("#login-skjema button[type='submit']");
+const feilBanner = document.getElementById("feil-banner");
 const lister = {
   plukkerVentende: document.getElementById("plukker-ventende"),
   plukkerLevert: document.getElementById("plukker-levert"),
@@ -105,6 +168,21 @@ function klokkeslett(dato) {
 function visMelding(tekst, type) {
   bestillMelding.textContent = tekst;
   bestillMelding.className = type; // "ok" eller "feil" – styles i CSS
+}
+
+// Feil fra databasen (f.eks. manglende regler eller nett) vises øverst på siden.
+function visFeil(tekst) {
+  feilBanner.textContent = tekst;
+  feilBanner.hidden = !tekst;
+}
+
+function databaseFeil(err) {
+  console.error(err);
+  if (err.code === "permission-denied") {
+    visFeil("Ingen tilgang til databasen. Er firestore.rules lagt inn?");
+  } else {
+    visFeil("Noe gikk galt: " + (err.code || err.message));
+  }
 }
 
 // Lager én rad (<li>) i en liste. Bruker bare textContent, aldri innerHTML,
@@ -142,8 +220,11 @@ function lagRad(bestilling, tidTekst, knapp) {
     btn.className = knapp.klasse;
     btn.textContent = knapp.tekst;
     btn.addEventListener("click", () => {
-      btn.disabled = true; // hindrer dobbelttrykk mens vi venter (viktig med database)
-      knapp.vedTrykk(bestilling.id);
+      btn.disabled = true; // hindrer dobbelttrykk mens vi venter på databasen
+      knapp.vedTrykk(bestilling.id).catch((err) => {
+        btn.disabled = false;
+        databaseFeil(err);
+      });
     });
     li.append(btn);
   }
@@ -154,13 +235,15 @@ function lagRad(bestilling, tidTekst, knapp) {
 // ---------- Lyd og blink for truckfører ----------
 
 // Nettlesere tillater bare lyd etter at brukeren har trykket på noe.
-// Derfor lager vi AudioContext når man trykker "Logg inn".
+// Vi "låser opp" lyden ved første trykk/tast – også når man er husket som innlogget.
 let lydKontekst = null;
 
 function lasOppLyd() {
   if (!lydKontekst) lydKontekst = new AudioContext();
-  lydKontekst.resume();
+  if (lydKontekst.state === "suspended") lydKontekst.resume();
 }
+document.addEventListener("pointerdown", lasOppLyd);
+document.addEventListener("keydown", lasOppLyd);
 
 // To korte pip, laget direkte i nettleseren – ingen lydfil trengs.
 function spillPip() {
@@ -188,8 +271,9 @@ let sisteData = [];
 // Kalles ved hver endring i data. Tegner alle fire listene på nytt.
 function tegnAlt(alle) {
   sisteData = alle;
+  visFeil(""); // fikk vi data, virker forbindelsen
 
-  // Sortering skjer her på klienten (ikke i databasen) – da slipper vi indekser i Firestore.
+  // Sortering skjer her på klienten – da slipper vi sammensatte indekser i Firestore.
   const ventende = alle
     .filter((b) => b.status === "ny")
     .sort((a, b) => a.opprettet - b.opprettet); // eldste først
@@ -236,9 +320,70 @@ function tegnAlt(alle) {
   if (nyeIder.length > 0 && aktivSkjerm() === "truck") spillPip();
 }
 
-// ---------- Hendelser ----------
+// ---------- Innlogging ----------
 
-// Sending: Enter i feltet eller trykk på Send.
+// Holder "slutt å lytte"-funksjonen mens noen er innlogget.
+let stoppLytting = null;
+
+// Firebase husker innloggingen (også etter F5). Denne kalles ved oppstart,
+// ved innlogging og ved utlogging – og bestemmer hvilken skjerm som vises.
+onAuthStateChanged(auth, (bruker) => {
+  if (stoppLytting) {
+    stoppLytting();
+    stoppLytting = null;
+  }
+
+  // Finn rollen ut fra e-posten til kontoen.
+  const rolle = Object.keys(BRUKERE).find((r) => BRUKERE[r] === bruker?.email);
+
+  if (!rolle) {
+    // Ikke innlogget (eller ukjent konto): tilbake til innlogging, tøm alt.
+    sisteData = [];
+    kjenteIder = null;
+    tegnAlt([]);
+    visFeil("");
+    visSkjerm("login");
+    if (bruker) signOut(auth); // ukjent konto skal ikke få bli innlogget
+    return;
+  }
+
+  kjenteIder = null; // første data etter innlogging skal ikke pipe
+  stoppLytting = lyttPaBestillinger(tegnAlt, databaseFeil);
+  visSkjerm(rolle);
+});
+
+document.getElementById("login-skjema").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const rolle = document.querySelector('input[name="rolle"]:checked').value;
+
+  loginFeil.textContent = "";
+  loginKnapp.disabled = true;
+  try {
+    await signInWithEmailAndPassword(auth, BRUKERE[rolle], passordFelt.value);
+    passordFelt.value = "";
+    // onAuthStateChanged over tar seg av resten.
+  } catch (err) {
+    console.error(err);
+    loginFeil.textContent =
+      err.code === "auth/network-request-failed" ? "Ingen nettforbindelse"
+      : err.code === "auth/too-many-requests" ? "For mange forsøk – vent litt"
+      : "Feil passord";
+  } finally {
+    loginKnapp.disabled = false;
+  }
+});
+
+document.querySelectorAll(".logg-ut").forEach((knapp) => {
+  knapp.addEventListener("click", () => {
+    varenummerFelt.value = "";
+    visMelding("", "");
+    signOut(auth); // onAuthStateChanged viser innloggingen
+  });
+});
+
+// ---------- Sending ----------
+
+// Enter i feltet eller trykk på Send.
 document.getElementById("bestill-skjema").addEventListener("submit", (e) => {
   e.preventDefault();
   const nummer = varenummerFelt.value.trim(); // fjern mellomrom før og etter
@@ -251,36 +396,12 @@ document.getElementById("bestill-skjema").addEventListener("submit", (e) => {
     return; // feltet beholdes så plukker kan rette det
   }
 
-  leggTilBestilling(nummer);
+  // Firestore viser bestillingen lokalt med en gang og sender den i bakgrunnen.
+  // Vi venter derfor ikke på svar før vi gir kvittering – bare hvis det feiler.
+  leggTilBestilling(nummer).catch((err) => {
+    visMelding("✗ Ikke sendt " + nummer, "feil");
+    databaseFeil(err);
+  });
   visMelding("✓ Sendt " + nummer, "ok");
   varenummerFelt.value = "";
 });
-
-// Innlogging (ingen passordsjekk før steg 5).
-document.getElementById("login-skjema").addEventListener("submit", (e) => {
-  e.preventDefault();
-  lasOppLyd();
-  const rolle = document.querySelector('input[name="rolle"]:checked').value;
-  visSkjerm(rolle);
-});
-
-document.querySelectorAll(".logg-ut").forEach((knapp) => {
-  knapp.addEventListener("click", () => {
-    document.getElementById("passord").value = "";
-    varenummerFelt.value = "";
-    visMelding("", "");
-    visSkjerm("login");
-  });
-});
-
-// Start: lytt på data og tegn hver gang noe endres.
-lyttPaBestillinger(tegnAlt);
-
-// Feilsøking: står denne linja to ganger i konsollen, har siden lastet seg på nytt
-// (og den lokale lista er da tømt). Slå på "Preserve log" i konsollen for å se det.
-console.info("app.js startet", new Date().toLocaleTimeString("nb-NO"));
-
-// MIDLERTIDIG testhjelp (fjernes i steg 5): lar deg lage en bestilling fra
-// konsollen (F12) mens du står på truckskjermen, for å teste lyd og blink.
-// Skriv f.eks.:  testBestilling("643275")
-window.testBestilling = leggTilBestilling;
