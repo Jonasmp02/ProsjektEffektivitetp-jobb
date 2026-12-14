@@ -55,13 +55,17 @@ Hele løsningen kjører gratis (GitHub Pages + Firebase Spark-planen).
 - [x] Logikk for sending, angring og «gjort»
 - [x] Firebase-innlogging og sanntidsdatabase
 - [x] Sikkerhetsregler i Firestore
-- [ ] Publisering på GitHub Pages
+- [x] Publisering på GitHub Pages
 
 ## Planer videre
 
 - Vise varenavnet automatisk når varenummeret tastes inn
 - Prioritering av hastebestillinger
 - Integrasjon med lagersystemet, så bestillinger ikke må registreres manuelt
+
+## Prøv appen
+
+https://jonasmp02.github.io/ProsjektEffektivitetp-jobb/
 
 ## Kjøre lokalt
 
