@@ -54,19 +54,16 @@
         <input type="text" id="varenummer" inputmode="numeric" autocomplete="off" maxlength="12">
         <button type="submit" id="send-knapp" class="knapp-gronn">Send</button>
       </div>
+      <!-- Kvittering ("✓ Sendt 643275") eller feilmelding. role="status" leses opp av skjermlesere. -->
+      <p id="bestill-melding" role="status"></p>
     </form>
 
+    <!-- Listene fylles av app.js. De er helt tomme (ingen mellomrom) så CSS :empty virker. -->
     <h2>Mine ventende</h2>
-    <ul id="plukker-ventende" class="liste">
-      <!-- MIDLERTIDIG eksempel for å se stylingen – fjernes i steg 3 -->
-      <li><span class="nummer">643275</span><button type="button" class="knapp-angre">Angre</button></li>
-    </ul>
+    <ul id="plukker-ventende" class="liste"></ul>
 
     <h2>Sist levert</h2>
-    <ul id="plukker-levert" class="liste liste-levert">
-      <!-- MIDLERTIDIG eksempel – fjernes i steg 3 -->
-      <li><span class="nummer">512904</span><span class="tid">10:42</span></li>
-    </ul>
+    <ul id="plukker-levert" class="liste liste-levert"></ul>
   </section>
 
   <!-- ============ 3. TRUCKFØRER ============ -->
@@ -77,16 +74,10 @@
     </header>
 
     <h2>Bestillinger</h2>
-    <ul id="truck-bestillinger" class="liste">
-      <!-- MIDLERTIDIG eksempel – fjernes i steg 3 -->
-      <li><span class="nummer">643275</span><button type="button" class="knapp-gronn">Gjort</button></li>
-    </ul>
+    <ul id="truck-bestillinger" class="liste"></ul>
 
     <h2>Sist levert</h2>
-    <ul id="truck-levert" class="liste liste-levert">
-      <!-- MIDLERTIDIG eksempel – fjernes i steg 3 -->
-      <li><span class="nummer">512904</span><span class="tid">10:42</span></li>
-    </ul>
+    <ul id="truck-levert" class="liste liste-levert"></ul>
   </section>
 
 </body>

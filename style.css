@@ -224,6 +224,22 @@ header h1 {
   border-radius: 0.5rem;
 }
 
+/* Venstre del av kortet: nummer, ev. varenavn, og tid under hverandre */
+.liste .info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.liste .navn {
+  font-size: 1.1rem;
+}
+
+.liste .tid {
+  font-size: 1rem;
+  color: var(--dempet);
+}
+
 .liste .nummer {
   font-size: 2rem;
   font-weight: bold;
@@ -248,6 +264,40 @@ header h1 {
 
 .liste-levert .tid {
   font-size: 1.1rem;
+}
+
+/* Ny bestilling hos truckfører: blinker gult tre ganger */
+.liste li.blink {
+  animation: blink 0.6s ease-in-out 3;
+}
+
+@keyframes blink {
+  50% {
+    background: var(--gul);
+    color: #000;
+    border-color: var(--gul);
+  }
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Kvittering / feilmelding under varenummerfeltet */
+#bestill-melding {
+  min-height: 1.5em; /* holder plass så lista under ikke hopper */
+  margin: 0.5rem 0 0;
+  font-size: 1.3rem;
+  font-weight: bold;
+}
+
+#bestill-melding.ok {
+  color: #4cd964;
+}
+
+#bestill-melding.feil {
+  color: #ff6b6b;
 }
 
 /* Tom liste: vis en hjelpetekst i stedet for ingenting */
