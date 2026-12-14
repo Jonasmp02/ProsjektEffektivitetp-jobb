@@ -256,23 +256,58 @@ function lasOppLyd() {
 document.addEventListener("pointerdown", lasOppLyd);
 document.addEventListener("keydown", lasOppLyd);
 
-// To korte pip, laget direkte i nettleseren – ingen lydfil trengs.
-function spillPip() {
+// Truckfører, ny bestilling: to bjelletoner som går litt opp (A5 → E6) og klinger ut.
+// Laget direkte i nettleseren – ingen lydfil trengs.
+function spillPling() {
   if (!lydKontekst) return;
-  const start = lydKontekst.currentTime;
-  [0, 0.25].forEach((forsinkelse) => {
+  const na = lydKontekst.currentTime;
+  pling(880, na);          // A5
+  pling(1318.5, na + 0.13); // E6, litt etter
+}
+
+// Plukker, kvittering på sendt: én kort, lys tone – lett å skille fra truckens lyd.
+function spillKvittering() {
+  if (!lydKontekst) return;
+  pling(1568, lydKontekst.currentTime, 0.5); // G6, kort
+}
+
+// Plukker, bestilling levert: tre raske toner oppover (C6 → E6 → G6) – en "ferdig!"-lyd.
+function spillLevert() {
+  if (!lydKontekst) return;
+  const na = lydKontekst.currentTime;
+  pling(1046.5, na, 0.9);        // C6
+  pling(1318.5, na + 0.1, 0.9);  // E6
+  pling(1568, na + 0.2, 0.9);    // G6
+}
+
+// Én bjelletone: rask start, myk utklinging (i sekunder). En svak overtone gir "bjelle"-klang.
+function pling(frekvens, tid, utklinging = 1.2) {
+  const volum = lydKontekst.createGain();
+  volum.gain.setValueAtTime(0.0001, tid);
+  volum.gain.exponentialRampToValueAtTime(0.3, tid + 0.01);      // myk start, ikke klikk
+  volum.gain.exponentialRampToValueAtTime(0.0001, tid + utklinging); // klinger ut
+  volum.connect(lydKontekst.destination);
+
+  // Grunntone + svak overtone (2,76 × frekvensen er typisk for bjeller)
+  [[1, 1], [2.76, 0.12]].forEach(([gange, styrke]) => {
     const osc = lydKontekst.createOscillator();
-    const volum = lydKontekst.createGain();
-    osc.frequency.value = 880;
-    volum.gain.value = 0.4;
-    osc.connect(volum).connect(lydKontekst.destination);
-    osc.start(start + forsinkelse);
-    osc.stop(start + forsinkelse + 0.15);
+    const del = lydKontekst.createGain();
+    osc.type = "sine";
+    osc.frequency.value = frekvens * gange;
+    del.gain.value = styrke;
+    osc.connect(del).connect(volum);
+    osc.start(tid);
+    osc.stop(tid + utklinging);
   });
 }
 
 // Husker hvilke bestillinger vi har sett, så vi vet hva som er NYTT.
 let kjenteIder = null; // null = vi har ikke tegnet noe ennå
+
+// Alle bestillinger vi har sett som ventende i denne økten. Brukes til å oppdage at
+// en av dem er levert. (Ventende og levert kommer fra to ulike lyttere og kan komme
+// i vilkårlig rekkefølge, så vi kan ikke bare sammenligne med forrige tegning.)
+const harVentet = new Set();
 
 // Siste data vi fikk fra datalaget, så vi kan tegne på nytt når en skjerm vises.
 let sisteData = [];
@@ -297,6 +332,12 @@ function tegnAlt(alle) {
   // Finn bestillinger som ikke fantes forrige gang.
   const nyeIder = kjenteIder ? ventende.filter((b) => !kjenteIder.has(b.id)).map((b) => b.id) : [];
   kjenteIder = new Set(ventende.map((b) => b.id));
+
+  // Finn bestillinger vi har sett som ventende, og som nå er levert (truckfører trykket Gjort).
+  // En angret bestilling havner aldri i "levert", så den gir ingen lyd.
+  ventende.forEach((b) => harVentet.add(b.id));
+  const nyLevertIder = levert.filter((b) => harVentet.has(b.id)).map((b) => b.id);
+  nyLevertIder.forEach((id) => harVentet.delete(id)); // varsle bare én gang
 
   // Plukker: ventende med Angre
   lister.plukkerVentende.replaceChildren(
@@ -343,12 +384,18 @@ function tegnAlt(alle) {
   lister.truckKo.hidden = ko.length === 0;
 
   // Sist levert – bare hos plukker (kvittering på at varen er fylt på)
+  // Nylig leverte blinker, så plukker ser hvilken som ble gjort.
   lister.plukkerLevert.replaceChildren(
-    ...levert.map((b) => lagRad(b, "Levert " + klokkeslett(b.gjortTid)))
+    ...levert.map((b) => {
+      const li = lagRad(b, "Levert " + klokkeslett(b.gjortTid));
+      if (nyLevertIder.includes(b.id)) li.classList.add("blink");
+      return li;
+    })
   );
 
-  // Pip bare hvis truckskjermen faktisk vises.
-  if (nyeIder.length > 0 && aktivSkjerm() === "truck") spillPip();
+  // Lyd bare på skjermen den gjelder.
+  if (nyeIder.length > 0 && aktivSkjerm() === "truck") spillPling();
+  if (nyLevertIder.length > 0 && aktivSkjerm() === "plukker") spillLevert();
 }
 
 // Tegn truckskjermen på nytt hvert 30. sekund, så "venter X min" holder seg oppdatert.
@@ -376,6 +423,7 @@ onAuthStateChanged(auth, (bruker) => {
     // Ikke innlogget (eller ukjent konto): tilbake til innlogging, tøm alt.
     sisteData = [];
     kjenteIder = null;
+    harVentet.clear();
     tegnAlt([]);
     visFeil("");
     visSkjerm("login");
@@ -384,6 +432,7 @@ onAuthStateChanged(auth, (bruker) => {
   }
 
   kjenteIder = null; // første data etter innlogging skal ikke pipe
+  harVentet.clear();
   stoppLytting = lyttPaBestillinger(tegnAlt, databaseFeil);
   visSkjerm(rolle);
 });
@@ -439,5 +488,6 @@ document.getElementById("bestill-skjema").addEventListener("submit", (e) => {
     databaseFeil(err);
   });
   visMelding("✓ Sendt " + nummer, "ok");
+  spillKvittering(); // lydkvittering til plukker
   varenummerFelt.value = "";
 });
