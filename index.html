@@ -36,7 +36,7 @@
       <label for="passord">Passord</label>
       <input type="password" id="passord" autocomplete="current-password">
 
-      <button type="submit">Logg inn</button>
+      <button type="submit" class="knapp-hoved">Logg inn</button>
       <!-- Feilmeldinger vises her (tom til vi trenger den) -->
       <p id="login-feil" role="alert"></p>
     </form>
@@ -55,7 +55,7 @@
         <!-- inputmode="numeric" ber om talltastatur; verdien lagres likevel som tekst.
              Enter i feltet sender skjemaet automatisk fordi det ligger i en <form>. -->
         <input type="text" id="varenummer" inputmode="numeric" autocomplete="off" maxlength="12">
-        <button type="submit" id="send-knapp" class="knapp-gronn">Send</button>
+        <button type="submit" id="send-knapp" class="knapp-hoved">Send</button>
       </div>
       <!-- Kvittering ("✓ Sendt 643275") eller feilmelding. role="status" leses opp av skjermlesere. -->
       <p id="bestill-melding" role="status"></p>
@@ -76,11 +76,13 @@
       <button type="button" class="logg-ut">Logg ut</button>
     </header>
 
-    <h2>Bestillinger</h2>
-    <ul id="truck-bestillinger" class="liste"></ul>
+    <!-- Den eldste bestillingen, stort og i fokus -->
+    <h2>Neste</h2>
+    <ul id="truck-neste" class="liste liste-neste"></ul>
 
-    <h2>Sist levert</h2>
-    <ul id="truck-levert" class="liste liste-levert"></ul>
+    <!-- Resten, kompakt. Skjules av app.js når køen er tom. -->
+    <h2 id="truck-ko-tittel" hidden>I kø</h2>
+    <ul id="truck-ko" class="liste liste-ko" hidden></ul>
   </section>
 
 </body>

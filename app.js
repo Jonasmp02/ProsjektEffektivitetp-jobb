@@ -41,7 +41,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const bestillingerRef = collection(db, "bestillinger");
 
-const ANTALL_SIST_LEVERT = 10;
+const ANTALL_SIST_LEVERT = 3; // så mange vises under "Sist levert" hos plukker
+const MAKS_I_KO = 5; // så mange vises i køen under "Neste" hos truckfører
 
 // =====================================================================
 // 2. DATALAG (Firestore)
@@ -89,9 +90,9 @@ function tilBestilling(dokument) {
 
 // Lytter på to spørringer og slår dem sammen til én liste:
 //   A) alle med status "ny"                    – det som venter
-//   B) de 10 med nyest gjortTid                – "Sist levert"
+//   B) de ANTALL_SIST_LEVERT med nyest gjortTid – "Sist levert"
 // B filtrerer ikke på status, bare sorterer på ett felt. Da trenger vi ingen
-// sammensatt indeks, OG vi leser bare 10 dokumenter – ikke alle som noen gang er levert.
+// sammensatt indeks, OG vi leser bare noen få dokumenter – ikke alle som noen gang er levert.
 // (Dokumenter med gjortTid = null havner sist; visningen filtrerer på status uansett.)
 function lyttPaBestillinger(fn, vedFeil) {
   let nye = null;
@@ -137,11 +138,12 @@ const passordFelt = document.getElementById("passord");
 const loginFeil = document.getElementById("login-feil");
 const loginKnapp = document.querySelector("#login-skjema button[type='submit']");
 const feilBanner = document.getElementById("feil-banner");
+const koTittel = document.getElementById("truck-ko-tittel");
 const lister = {
   plukkerVentende: document.getElementById("plukker-ventende"),
   plukkerLevert: document.getElementById("plukker-levert"),
-  truckBestillinger: document.getElementById("truck-bestillinger"),
-  truckLevert: document.getElementById("truck-levert"),
+  truckNeste: document.getElementById("truck-neste"),
+  truckKo: document.getElementById("truck-ko"),
 };
 
 // ---------- Skjermbytting ----------
@@ -163,6 +165,15 @@ function aktivSkjerm() {
 
 function klokkeslett(dato) {
   return dato ? dato.toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" }) : "";
+}
+
+// Hvor lenge noe har ventet, f.eks. "venter 12 min" eller "venter 1 t 5 min".
+function ventetid(dato) {
+  if (!dato) return "";
+  const min = Math.floor((Date.now() - dato) / 60000);
+  if (min < 1) return "akkurat nå";
+  if (min < 60) return "venter " + min + " min";
+  return "venter " + Math.floor(min / 60) + " t " + (min % 60) + " min";
 }
 
 function visMelding(tekst, type) {
@@ -298,27 +309,52 @@ function tegnAlt(alle) {
     )
   );
 
-  // Truck: ventende med Gjort
-  lister.truckBestillinger.replaceChildren(
-    ...ventende.map((b) => {
-      const li = lagRad(b, "Bestilt " + klokkeslett(b.opprettet), {
-        tekst: "Gjort",
-        klasse: "knapp-gronn",
-        vedTrykk: merkSomGjort,
-      });
-      if (nyeIder.includes(b.id)) li.classList.add("blink");
-      return li;
-    })
+  // Truck: den ELDSTE er i fokus ("Neste"), resten vises kompakt i en kø.
+  const blinkHvisNy = (li, b) => {
+    if (nyeIder.includes(b.id)) li.classList.add("blink");
+    return li;
+  };
+  const [neste, ...ko] = ventende;
+
+  lister.truckNeste.replaceChildren(
+    ...(neste
+      ? [blinkHvisNy(
+          lagRad(neste, "Bestilt " + klokkeslett(neste.opprettet) + " · " + ventetid(neste.opprettet), {
+            tekst: "Gjort",
+            klasse: "knapp-hoved",
+            vedTrykk: merkSomGjort,
+          }),
+          neste
+        )]
+      : [])
   );
 
-  // Sist levert – samme innhold hos begge
-  const levertRader = () => levert.map((b) => lagRad(b, "Levert " + klokkeslett(b.gjortTid)));
-  lister.plukkerLevert.replaceChildren(...levertRader());
-  lister.truckLevert.replaceChildren(...levertRader());
+  // Køen: kompakte rader uten knapp, maks MAKS_I_KO, deretter "+ N flere".
+  const koRader = ko.slice(0, MAKS_I_KO).map((b) => blinkHvisNy(lagRad(b, klokkeslett(b.opprettet)), b));
+  if (ko.length > MAKS_I_KO) {
+    const flere = document.createElement("li");
+    flere.className = "flere";
+    flere.textContent = "+ " + (ko.length - MAKS_I_KO) + " flere";
+    koRader.push(flere);
+  }
+  lister.truckKo.replaceChildren(...koRader);
+  koTittel.textContent = "I kø (" + ko.length + ")";
+  koTittel.hidden = ko.length === 0;
+  lister.truckKo.hidden = ko.length === 0;
+
+  // Sist levert – bare hos plukker (kvittering på at varen er fylt på)
+  lister.plukkerLevert.replaceChildren(
+    ...levert.map((b) => lagRad(b, "Levert " + klokkeslett(b.gjortTid)))
+  );
 
   // Pip bare hvis truckskjermen faktisk vises.
   if (nyeIder.length > 0 && aktivSkjerm() === "truck") spillPip();
 }
+
+// Tegn truckskjermen på nytt hvert 30. sekund, så "venter X min" holder seg oppdatert.
+setInterval(() => {
+  if (aktivSkjerm() === "truck") tegnAlt(sisteData);
+}, 30000);
 
 // ---------- Innlogging ----------
 

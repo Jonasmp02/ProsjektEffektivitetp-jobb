@@ -1,4 +1,5 @@
-/* style.css – grunnstyling. Farger og finpuss kommer til slutt. */
+/* style.css – lyst tema i blått, oransje og hvitt.
+   Alle farger ligger som variabler i :root, så de er lette å justere. */
 
 /* ---------- Grunnlag ---------- */
 *,
@@ -13,14 +14,22 @@
 }
 
 :root {
-  --bakgrunn: #111;
-  --kort: #222;
-  --tekst: #fff;
-  --dempet: #bbb;
-  --gronn: #1a8f3c;
-  --gronn-mork: #136b2d;
-  --gul: #ffd400;
-  --kant: #555;
+  /* Temafarger */
+  --bla: #0b4f9c;        /* hovedfarge: topplinje og hovedknapper (hvit tekst) */
+  --bla-mork: #083a73;   /* kanter og overskrifter */
+  --bla-lys: #e8f0fa;    /* svak blåtone, brukt på "Sist levert" */
+  --oransje: #f28c00;    /* oppmerksomhet: valgt rolle, fokus, ny bestilling */
+  --hvit: #fff;
+
+  /* Bruk */
+  --bakgrunn: #f3f6fa;
+  --kort: var(--hvit);
+  --tekst: #0f1e33;
+  --dempet: #4a5a70;
+  --kant: #9fb0c6;
+  --ok: #13702f;
+  --feil: #b00020;
+
   --knapp-hoyde: 4rem; /* ca. 64 px – lett å treffe med hansker */
 }
 
@@ -45,11 +54,12 @@ section {
 h1 {
   font-size: 2rem;
   margin: 0 0 1rem;
+  color: var(--bla);
 }
 
 h2 {
   font-size: 1.3rem;
-  color: var(--dempet);
+  color: var(--bla-mork);
   margin: 1.5rem 0 0.5rem;
 }
 
@@ -63,16 +73,17 @@ label {
 button,
 input {
   font: inherit;
-  color: inherit;
 }
 
+/* Vanlige knapper (f.eks. Angre): hvite med blå kant */
 button {
   min-height: var(--knapp-hoyde);
   padding: 0 1.5rem;
   font-size: 1.3rem;
   font-weight: bold;
-  background: #444;
-  border: 3px solid var(--kant);
+  background: var(--hvit);
+  color: var(--bla);
+  border: 3px solid var(--bla);
   border-radius: 0.5rem;
   cursor: pointer;
   touch-action: manipulation; /* fjerner dobbelttrykk-zoom og forsinkelse */
@@ -82,14 +93,26 @@ button:active {
   transform: scale(0.97); /* tydelig tilbakemelding på trykk */
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Hovedknapper (Logg inn, Send, Gjort): fylt blå */
+.knapp-hoved {
+  background: var(--bla);
+  color: var(--hvit);
+  border-color: var(--bla-mork);
+}
+
 input[type="text"],
 input[type="password"] {
   width: 100%;
   min-height: var(--knapp-hoyde);
   padding: 0 1rem;
   font-size: 1.5rem;
-  background: #fff;
-  color: #000;
+  background: var(--hvit);
+  color: var(--tekst);
   border: 3px solid var(--kant);
   border-radius: 0.5rem;
 }
@@ -97,13 +120,8 @@ input[type="password"] {
 /* Tydelig fokusmarkering – viktig når man bruker tastatur/kontroller */
 :focus-visible,
 input:focus {
-  outline: 4px solid var(--gul);
+  outline: 4px solid var(--oransje);
   outline-offset: 2px;
-}
-
-.knapp-gronn {
-  background: var(--gronn);
-  border-color: var(--gronn-mork);
 }
 
 /* ---------- Innlogging ---------- */
@@ -141,20 +159,21 @@ legend {
   font-size: 1.5rem;
   font-weight: bold;
   background: var(--kort);
-  border: 3px solid var(--kant);
+  color: var(--bla);
+  border: 3px solid var(--bla);
   border-radius: 0.5rem;
   cursor: pointer;
 }
 
-/* Valgt rolle: fylt og tydelig */
+/* Valgt rolle: fylt oransje */
 .rolle-valg input:checked + span {
-  background: var(--gul);
-  color: #000;
-  border-color: var(--gul);
+  background: var(--oransje);
+  color: var(--tekst);
+  border-color: var(--oransje);
 }
 
 .rolle-valg input:focus-visible + span {
-  outline: 4px solid #fff;
+  outline: 4px solid var(--bla-mork);
   outline-offset: 2px;
 }
 
@@ -164,8 +183,9 @@ legend {
 }
 
 #login-feil {
-  color: #ff6b6b;
+  color: var(--feil);
   font-size: 1.2rem;
+  font-weight: bold;
   min-height: 1.5em; /* holder plass så layouten ikke hopper */
 }
 
@@ -173,24 +193,38 @@ legend {
 #feil-banner {
   margin: 0;
   padding: 1rem;
-  background: #b00020;
-  color: #fff;
+  background: var(--feil);
+  color: var(--hvit);
   font-size: 1.2rem;
   font-weight: bold;
   text-align: center;
 }
 
-/* ---------- Topplinje på plukker/truck ---------- */
+/* ---------- Blå topplinje på plukker/truck ---------- */
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin: -1rem -1rem 1rem; /* går helt ut til kantene av seksjonen */
+  padding: 0.75rem 1rem;
+  background: var(--bla);
+  color: var(--hvit);
 }
 
 header h1 {
   margin: 0;
+  color: var(--hvit);
+}
+
+/* Logg ut er sekundær: gjennomsiktig med hvit kant, litt mindre */
+header .logg-ut {
+  min-height: 3rem;
+  padding: 0 1rem;
+  font-size: 1.1rem;
+  background: transparent;
+  color: var(--hvit);
+  border-color: var(--hvit);
 }
 
 /* ---------- Bestillingsfelt (plukker) ---------- */
@@ -214,6 +248,22 @@ header h1 {
   font-size: 1.6rem;
 }
 
+/* Kvittering / feilmelding under varenummerfeltet */
+#bestill-melding {
+  min-height: 1.5em; /* holder plass så lista under ikke hopper */
+  margin: 0.5rem 0 0;
+  font-size: 1.3rem;
+  font-weight: bold;
+}
+
+#bestill-melding.ok {
+  color: var(--ok);
+}
+
+#bestill-melding.feil {
+  color: var(--feil);
+}
+
 /* ---------- Lister som kort ---------- */
 .liste {
   list-style: none;
@@ -232,6 +282,7 @@ header h1 {
   padding: 0.5rem 0.5rem 0.5rem 1rem;
   background: var(--kort);
   border: 2px solid var(--kant);
+  border-left: 8px solid var(--bla); /* blå stripe gjør kortene lette å skille */
   border-radius: 0.5rem;
 }
 
@@ -240,6 +291,13 @@ header h1 {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.liste .nummer {
+  font-size: 2rem;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere; /* lange numre bryter i stedet for å sprenge kortet */
 }
 
 .liste .navn {
@@ -251,21 +309,76 @@ header h1 {
   color: var(--dempet);
 }
 
-.liste .nummer {
-  font-size: 2rem;
-  font-weight: bold;
-  letter-spacing: 0.05em;
-  overflow-wrap: anywhere; /* lange numre bryter i stedet for å sprenge kortet */
-}
-
 .liste li button {
   flex-shrink: 0; /* knappen skal aldri klemmes */
   min-width: 7rem;
 }
 
-/* "Sist levert" er sekundær info: mindre og dempet */
+/* ---------- Truck: "Neste" i fokus ---------- */
+/* Den eldste bestillingen: stort kort, oransje kant, Gjort over hele bredden */
+.liste-neste li {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 4px solid var(--oransje);
+  border-left-width: 12px;
+}
+
+.liste-neste .nummer {
+  font-size: 4.5rem;
+  line-height: 1.1;
+}
+
+.liste-neste .tid {
+  font-size: 1.3rem;
+}
+
+.liste-neste li button {
+  width: 100%;
+  min-height: 6rem;
+  font-size: 2.2rem;
+}
+
+.liste-neste:empty::before {
+  content: "Ingen bestillinger";
+  font-size: 1.5rem;
+}
+
+/* ---------- Truck: køen under ---------- */
+/* Kompakte rader: nummer og klokkeslett på én linje, ingen knapp */
+.liste-ko {
+  gap: 0.35rem;
+}
+
+.liste-ko li {
+  padding: 0.4rem 1rem;
+}
+
+.liste-ko .info {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  gap: 1rem;
+}
+
+.liste-ko .nummer {
+  font-size: 1.5rem;
+}
+
+.liste-ko li.flere {
+  justify-content: center;
+  font-weight: bold;
+  color: var(--dempet);
+  border-left-color: var(--kant);
+}
+
+/* "Sist levert" er sekundær info: mindre, dempet og svakt blå */
 .liste-levert li {
   padding: 0.5rem 1rem;
+  background: var(--bla-lys);
+  border-left-color: var(--kant);
   color: var(--dempet);
 }
 
@@ -277,38 +390,16 @@ header h1 {
   font-size: 1.1rem;
 }
 
-/* Ny bestilling hos truckfører: blinker gult tre ganger */
+/* Ny bestilling hos truckfører: blinker oransje tre ganger */
 .liste li.blink {
   animation: blink 0.6s ease-in-out 3;
 }
 
 @keyframes blink {
   50% {
-    background: var(--gul);
-    color: #000;
-    border-color: var(--gul);
+    background: var(--oransje);
+    border-color: var(--oransje);
   }
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-/* Kvittering / feilmelding under varenummerfeltet */
-#bestill-melding {
-  min-height: 1.5em; /* holder plass så lista under ikke hopper */
-  margin: 0.5rem 0 0;
-  font-size: 1.3rem;
-  font-weight: bold;
-}
-
-#bestill-melding.ok {
-  color: #4cd964;
-}
-
-#bestill-melding.feil {
-  color: #ff6b6b;
 }
 
 /* Tom liste: vis en hjelpetekst i stedet for ingenting */

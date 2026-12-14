@@ -1,0 +1,24 @@
+# Filer som aldri skal til GitHub.
+# NB: config.js skal IKKE stå her – siden trenger den for å virke.
+
+# Hemmeligheter (vi bruker ingen nå, men i tilfelle)
+.env
+*.env
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.pem
+*.key
+
+# Filer Windows og OneDrive lager av seg selv
+desktop.ini
+Thumbs.db
+
+# Mac
+.DS_Store
+
+# Personlige editor-innstillinger
+.vscode/
+
+# Logger og midlertidige filer
+*.log
+*.tmp
