@@ -35,11 +35,11 @@ service cloud.firestore {
       // Angre: bare plukker, og bare mens bestillingen fortsatt er "ny".
       allow delete: if erPlukker() && resource.data.status == "ny";
 
-      // Gjort: bare truckfører, bare fra "ny" til "gjort", og bare status og gjortTid
-      // får endres. gjortTid må være serverens tid.
+      // Gjort eller Avvis: bare truckfører, bare fra "ny" til "gjort" eller "avvist",
+      // og bare status og gjortTid får endres. gjortTid må være serverens tid.
       allow update: if erTruck()
         && resource.data.status == "ny"
-        && request.resource.data.status == "gjort"
+        && request.resource.data.status in ["gjort", "avvist"]
         && request.resource.data.gjortTid == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "gjortTid"]);
     }

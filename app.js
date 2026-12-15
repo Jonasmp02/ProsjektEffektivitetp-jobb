@@ -6,7 +6,8 @@
 // Fila er delt i fire deler:
 //   1. FIREBASE   – oppstart.
 //   2. DATALAG    – det eneste som snakker med Firestore:
-//                   leggTilBestilling, angreBestilling, merkSomGjort, lyttPaBestillinger.
+//                   leggTilBestilling, angreBestilling, merkSomGjort, avvisBestilling,
+//                   lyttPaBestillinger.
 //   3. VISNING    – tegner skjermene, viser meldinger og spiller lyd.
 //   4. HENDELSER  – innlogging, utlogging og sending.
 //
@@ -58,7 +59,8 @@ const TREG_SENDING_MS = 3000; // etter så lang tid uten svar sier vi "venter p�
 // =====================================================================
 
 // Dokumentene i "bestillinger" ser slik ut:
-//   { nummer: "643275", status: "ny" | "gjort", opprettet: Timestamp, gjortTid: Timestamp | null }
+//   { nummer: "643275", status: "ny" | "gjort" | "avvist", opprettet: Timestamp, gjortTid: Timestamp | null }
+// gjortTid = når truckfører behandlet bestillingen (enten Gjort eller Avvis).
 // Senere kan vi legge til  navn: "Skruer 4x40"  – visningen viser det automatisk.
 // (Husk da å legge "navn" til i firestore.rules også.)
 //
@@ -82,6 +84,16 @@ function angreBestilling(id) {
 function merkSomGjort(id) {
   return updateDoc(doc(db, "bestillinger", id), {
     status: "gjort",
+    gjortTid: serverTimestamp(),
+  });
+}
+
+// Truckfører avviser en feil bestilling. Den slettes ikke, så plukker får se at
+// den ble avvist. gjortTid brukes som "behandlet tid" også her, så avviste havner
+// i samme "Sist levert"-spørring uten ekstra indeks.
+function avvisBestilling(id) {
+  return updateDoc(doc(db, "bestillinger", id), {
+    status: "avvist",
     gjortTid: serverTimestamp(),
   });
 }
@@ -290,9 +302,44 @@ function databaseFeil(err) {
 
 // ---------- Rader i listene ----------
 
+// Hvor lenge en knapp med bekreftelse venter på andre trykk før den går tilbake.
+const BEKREFT_MS = 3000;
+
+// Lager én knapp for en rad.
+//   knapp = { tekst, klasse, vedTrykk(id), bekreftTekst? }
+// Med bekreftTekst må man trykke to ganger: første trykk viser bekreftTekst,
+// andre trykk (innen BEKREFT_MS) utfører handlingen. Hindrer uhell med hansker.
+function lagKnapp(knapp, id) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = knapp.klasse;
+  btn.textContent = knapp.tekst;
+
+  let tilbakeTimer = null;
+  btn.addEventListener("click", () => {
+    if (knapp.bekreftTekst && !btn.classList.contains("bekreft")) {
+      btn.classList.add("bekreft");
+      btn.textContent = knapp.bekreftTekst;
+      tilbakeTimer = setTimeout(() => {
+        btn.classList.remove("bekreft");
+        btn.textContent = knapp.tekst;
+      }, BEKREFT_MS);
+      return;
+    }
+    clearTimeout(tilbakeTimer);
+    btn.disabled = true; // hindrer dobbelttrykk
+    knapp.vedTrykk(id).catch((err) => {
+      btn.disabled = false;
+      databaseFeil(err);
+    });
+  });
+  return btn;
+}
+
 // Lager én rad (<li>). Bruker bare textContent, aldri innerHTML,
 // så det brukeren skriver aldri kan tolkes som HTML.
-function lagRad(bestilling, tidTekst, knapp) {
+//   knapper = liste med knapper, se lagKnapp (kan være tom)
+function lagRad(bestilling, tidTekst, knapper = []) {
   const li = document.createElement("li");
   li.dataset.id = bestilling.id;
 
@@ -319,19 +366,11 @@ function lagRad(bestilling, tidTekst, knapp) {
 
   li.append(info);
 
-  if (knapp) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = knapp.klasse;
-    btn.textContent = knapp.tekst;
-    btn.addEventListener("click", () => {
-      btn.disabled = true; // hindrer dobbelttrykk
-      knapp.vedTrykk(bestilling.id).catch((err) => {
-        btn.disabled = false;
-        databaseFeil(err);
-      });
-    });
-    li.append(btn);
+  if (knapper.length > 0) {
+    const gruppe = document.createElement("div");
+    gruppe.className = "knapper";
+    gruppe.append(...knapper.map((k) => lagKnapp(k, bestilling.id)));
+    li.append(gruppe);
   }
 
   return li;
@@ -379,6 +418,14 @@ function spillLevert() {
   pling(1568, na + 0.2, 0.9);   // G6
 }
 
+// Plukker, bestilling avvist: to dype toner nedover (E5 → C5) – "noe er feil", men rolig.
+function spillAvvist() {
+  if (!lydKontekst) return;
+  const na = lydKontekst.currentTime;
+  pling(659.3, na, 0.8);        // E5
+  pling(523.3, na + 0.18, 1.0); // C5
+}
+
 // Én bjelletone: rask start, myk utklinging (i sekunder). En svak overtone gir bjelleklang.
 function pling(frekvens, tid, utklinging = 1.2) {
   const volum = lydKontekst.createGain();
@@ -402,56 +449,64 @@ function pling(frekvens, tid, utklinging = 1.2) {
 
 // ---------- Fra data til skjerm ----------
 
-// Deler alle bestillinger i ventende (eldste først) og levert (nyeste først).
+// Deler alle bestillinger i
+//   ventende  – status "ny", eldste først
+//   behandlet – status "gjort" eller "avvist", nyeste først (vises som "Sist levert")
 // Sorteringen skjer her på klienten – da slipper vi sammensatte indekser i Firestore.
 function sorter(alle) {
   const ventende = alle
     .filter((b) => b.status === "ny")
     .sort((a, b) => a.opprettet - b.opprettet);
 
-  const levert = alle
-    .filter((b) => b.status === "gjort")
+  const behandlet = alle
+    .filter((b) => b.status === "gjort" || b.status === "avvist")
     .sort((a, b) => b.gjortTid - a.gjortTid)
     .slice(0, ANTALL_SIST_LEVERT);
 
-  return { ventende, levert };
+  return { ventende, behandlet };
 }
 
 // Sammenligner med det vi har sett før, og finner
-//   nye      – bestillinger som har kommet til siden sist (truckfører skal varsles)
-//   nyLevert – bestillinger vi har sett vente, og som nå er levert (plukker skal varsles)
-// En angret bestilling havner aldri i "levert", så den gir ikke varsel.
-function oppdagEndringer(ventende, levert) {
+//   nye           – bestillinger som har kommet til siden sist (truckfører skal varsles)
+//   nyBehandlet   – bestillinger vi har sett vente, og som nå er gjort eller avvist
+//                   (plukker skal varsles)
+// En angret bestilling blir slettet og havner aldri i "behandlet", så den gir ikke varsel.
+function oppdagEndringer(ventende, behandlet) {
   const nye = new Set(
     kjenteVentende ? ventende.filter((b) => !kjenteVentende.has(b.id)).map((b) => b.id) : []
   );
   kjenteVentende = new Set(ventende.map((b) => b.id));
 
   ventende.forEach((b) => harVentet.add(b.id));
-  const nyLevert = new Set(levert.filter((b) => harVentet.has(b.id)).map((b) => b.id));
-  nyLevert.forEach((id) => harVentet.delete(id)); // varsle bare én gang
+  const nyBehandlet = behandlet.filter((b) => harVentet.has(b.id));
+  nyBehandlet.forEach((b) => harVentet.delete(b.id)); // varsle bare én gang
 
-  return { nye, nyLevert };
+  return { nye, nyBehandlet };
 }
 
-// Plukker: mine ventende (med Angre) og sist levert.
-function tegnPlukker(ventende, levert, nyLevert = new Set()) {
+// Plukker: mine ventende (med Angre) og sist levert / avvist.
+function tegnPlukker(ventende, behandlet, nyBehandlet = []) {
   lister.plukkerVentende.replaceChildren(
     ...ventende.map((b) => {
       // Ikke bekreftet av serveren ennå: si det tydelig, så plukker ikke tror den er sendt.
       const tidTekst = b.ikkeLagret ? "⏳ Venter på nett" : "Bestilt " + klokkeslett(b.opprettet);
-      const li = lagRad(b, tidTekst, {
-        tekst: "Angre",
-        klasse: "knapp-angre",
-        vedTrykk: angreBestilling,
-      });
+      const li = lagRad(b, tidTekst, [
+        { tekst: "Angre", klasse: "knapp-angre", vedTrykk: angreBestilling },
+      ]);
       li.classList.toggle("ikke-lagret", b.ikkeLagret);
       return li;
     })
   );
 
+  const blinkIder = new Set(nyBehandlet.map((b) => b.id));
   lister.plukkerLevert.replaceChildren(
-    ...levert.map((b) => blinkHvis(lagRad(b, "Levert " + klokkeslett(b.gjortTid)), b.id, nyLevert))
+    ...behandlet.map((b) => {
+      const avvist = b.status === "avvist";
+      const tekst = (avvist ? "✗ Avvist " : "Levert ") + klokkeslett(b.gjortTid);
+      const li = blinkHvis(lagRad(b, tekst), b.id, blinkIder);
+      li.classList.toggle("avvist", avvist);
+      return li;
+    })
   );
 }
 
@@ -463,11 +518,17 @@ function tegnTruck(ventende, nye = new Set()) {
     ...(neste
       ? [
           blinkHvis(
-            lagRad(neste, "Bestilt " + klokkeslett(neste.opprettet) + " · " + ventetid(neste.opprettet), {
-              tekst: "Gjort",
-              klasse: "knapp-hoved",
-              vedTrykk: merkSomGjort,
-            }),
+            lagRad(neste, "Bestilt " + klokkeslett(neste.opprettet) + " · " + ventetid(neste.opprettet), [
+              // Avvis til venstre, hovedknappen til høyre (vanlig plassering på nettbrett).
+              // Avvis krever to trykk, så den ikke trykkes ved et uhell.
+              {
+                tekst: "Avvis",
+                klasse: "knapp-avvis",
+                bekreftTekst: "Trykk igjen",
+                vedTrykk: avvisBestilling,
+              },
+              { tekst: "Gjort", klasse: "knapp-hoved", vedTrykk: merkSomGjort },
+            ]),
             neste.id,
             nye
           ),
@@ -497,22 +558,25 @@ function nyeData(alle, { fraCache }) {
   dataFraCache = fraCache;
   oppdaterTilkobling();
 
-  const { ventende, levert } = sorter(alle);
-  const { nye, nyLevert } = oppdagEndringer(ventende, levert);
+  const { ventende, behandlet } = sorter(alle);
+  const { nye, nyBehandlet } = oppdagEndringer(ventende, behandlet);
 
-  tegnPlukker(ventende, levert, nyLevert);
+  tegnPlukker(ventende, behandlet, nyBehandlet);
   tegnTruck(ventende, nye);
 
-  // Lyd bare på skjermen den gjelder.
+  // Lyd bare på skjermen den gjelder. Avvist har egen lyd, så plukker hører forskjell.
   if (nye.size > 0 && aktivSkjerm() === "truck") spillPling();
-  if (nyLevert.size > 0 && aktivSkjerm() === "plukker") spillLevert();
+  if (nyBehandlet.length > 0 && aktivSkjerm() === "plukker") {
+    if (nyBehandlet.some((b) => b.status === "avvist")) spillAvvist();
+    else spillLevert();
+  }
 }
 
 // Tegner på nytt fra lagrede data, uten å lete etter endringer eller spille lyd.
 // Brukes når en skjerm vises, og for å holde "venter X min" oppdatert.
 function tegnPaNytt() {
-  const { ventende, levert } = sorter(sisteData);
-  tegnPlukker(ventende, levert);
+  const { ventende, behandlet } = sorter(sisteData);
+  tegnPlukker(ventende, behandlet);
   tegnTruck(ventende);
 }
 

@@ -17,7 +17,6 @@
   /* Temafarger */
   --bla: #0b4f9c;        /* hovedfarge: topplinje og hovedknapper (hvit tekst) */
   --bla-mork: #083a73;   /* kanter og overskrifter */
-  --bla-lys: #e8f0fa;    /* svak blåtone, brukt på "Sist levert" */
   --oransje: #f28c00;    /* oppmerksomhet: valgt rolle, fokus, ny bestilling */
   --hvit: #fff;
 
@@ -26,7 +25,8 @@
   --kort: var(--hvit);
   --tekst: #0f1e33;
   --dempet: #4a5a70;
-  --kant: #9fb0c6;
+  --kant: #9fb0c6;       /* kanter på felt og knapper */
+  --linje: #d5dde7;      /* svake grå skillelinjer og kortkanter */
   --ok: #13702f;
   --venter: #8a4b00;     /* mørk oransje tekst – lesbar på hvitt */
   --feil: #b00020;
@@ -46,10 +46,24 @@ body {
   line-height: 1.3;
 }
 
+/* Innholdet står i en kolonne midt på skjermen, med svake grå linjer på
+   begge sider helt ned, så den tydelig skiller seg fra bakgrunnen. */
 section {
   max-width: 40rem;
+  min-height: 100vh;
   margin: 0 auto;
   padding: 1rem;
+  border-left: 1px solid var(--linje);
+  border-right: 1px solid var(--linje);
+}
+
+/* Når kolonnen fyller hele skjermen (smale nettbrett/mobil), står linjene
+   rett i skjermkanten og gjør ingen nytte – da fjernes de. */
+@media (max-width: 40rem) {
+  section {
+    border-left: none;
+    border-right: none;
+  }
 }
 
 h1 {
@@ -58,10 +72,13 @@ h1 {
   color: var(--bla);
 }
 
+/* Overskrift med en svak grå linje under, så seksjonene skiller seg tydelig */
 h2 {
   font-size: 1.3rem;
   color: var(--bla-mork);
-  margin: 1.5rem 0 0.5rem;
+  margin: 1.75rem 0 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--linje);
 }
 
 label {
@@ -313,8 +330,8 @@ header .logg-ut {
   gap: 1rem;
   padding: 0.5rem 0.5rem 0.5rem 1rem;
   background: var(--kort);
-  border: 2px solid var(--kant);
-  border-left: 8px solid var(--bla); /* blå stripe gjør kortene lette å skille */
+  border: 1px solid var(--linje);
+  border-left: 6px solid var(--bla); /* blå stripe: denne venter og har en knapp */
   border-radius: 0.5rem;
 }
 
@@ -341,35 +358,71 @@ header .logg-ut {
   color: var(--dempet);
 }
 
+/* Knappene i en rad står samlet til høyre og skal aldri klemmes */
+.liste .knapper {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .liste li button {
-  flex-shrink: 0; /* knappen skal aldri klemmes */
   min-width: 7rem;
 }
 
+/* Avvis: rød kant – tydelig annerledes enn blå Gjort */
+.knapp-avvis {
+  color: var(--feil);
+  border-color: var(--feil);
+}
+
+/* Etter første trykk på en knapp som krever bekreftelse: fylt rød, "Trykk igjen" */
+button.bekreft {
+  background: var(--feil);
+  color: var(--hvit);
+  border-color: var(--feil);
+}
+
 /* ---------- Truck: "Neste" i fokus ---------- */
-/* Den eldste bestillingen: stort kort, oransje kant, Gjort over hele bredden */
+/* Den eldste bestillingen: rent hvitt kort med oransje linje øverst og svak skygge.
+   Nummer og ventetid sentrert, knappene under. */
 .liste-neste li {
   flex-direction: column;
   align-items: stretch;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 4px solid var(--oransje);
-  border-left-width: 12px;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--linje);
+  border-top: 6px solid var(--oransje);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px rgba(15, 30, 51, 0.08);
+}
+
+.liste-neste .info {
+  align-items: center;
+  text-align: center;
 }
 
 .liste-neste .nummer {
-  font-size: 4.5rem;
-  line-height: 1.1;
+  font-size: 5rem;
+  line-height: 1.05;
+  letter-spacing: 0.06em;
 }
 
 .liste-neste .tid {
+  margin-top: 0.25rem;
   font-size: 1.3rem;
 }
 
+/* Avvis (1 del) til venstre, Gjort (2 deler) til høyre. Lik tekststørrelse i begge. */
+.liste-neste .knapper {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.75rem;
+}
+
 .liste-neste li button {
-  width: 100%;
-  min-height: 6rem;
-  font-size: 2.2rem;
+  min-height: 5.5rem;
+  min-width: 0;
+  font-size: 1.6rem;
 }
 
 .liste-neste:empty::before {
@@ -377,49 +430,89 @@ header .logg-ut {
   font-size: 1.5rem;
 }
 
-/* ---------- Truck: køen under ---------- */
-/* Kompakte rader: nummer og klokkeslett på én linje, ingen knapp */
-.liste-ko {
-  gap: 0.35rem;
+/* ---------- Tabell-lister: køen (truck) og "Sist levert" (plukker) ---------- */
+/* Én hvit boks med tynne grå skillelinjer, i stedet for mange løse kort.
+   Hver rad: nummer til venstre, klokkeslett til høyre, på én linje. */
+.liste-ko,
+.liste-levert {
+  gap: 0;
+  background: var(--kort);
+  border: 1px solid var(--linje);
+  border-radius: 0.5rem;
+  overflow: hidden; /* runde hjørner også på første/siste rad */
 }
 
-.liste-ko li {
-  padding: 0.4rem 1rem;
+.liste-ko li,
+.liste-levert li {
+  padding: 0.6rem 1rem;
+  border: none;
+  border-bottom: 1px solid var(--linje);
+  border-radius: 0;
 }
 
-.liste-ko .info {
+.liste-ko li:last-child,
+.liste-levert li:last-child {
+  border-bottom: none;
+}
+
+.liste-ko .info,
+.liste-levert .info {
   flex-direction: row;
   align-items: baseline;
   justify-content: space-between;
-  width: 100%;
+  flex: 1;
   gap: 1rem;
 }
 
-.liste-ko .nummer {
+.liste-ko .nummer,
+.liste-levert .nummer {
   font-size: 1.5rem;
+  letter-spacing: 0.03em;
+}
+
+/* Klokkeslett med like brede sifre, så de står pent under hverandre */
+.liste-ko .tid,
+.liste-levert .tid {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Køen: plassnummer til venstre. Starter på 2, fordi "Neste" er nummer 1. */
+.liste-ko {
+  counter-reset: plass 1;
+}
+
+.liste-ko li:not(.flere)::before {
+  counter-increment: plass;
+  content: counter(plass) ".";
+  min-width: 1.75rem;
+  color: var(--dempet);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .liste-ko li.flere {
   justify-content: center;
-  font-weight: bold;
-  color: var(--dempet);
-  border-left-color: var(--kant);
-}
-
-/* "Sist levert" er sekundær info: mindre, dempet og svakt blå */
-.liste-levert li {
   padding: 0.5rem 1rem;
-  background: var(--bla-lys);
-  border-left-color: var(--kant);
+  background: var(--bakgrunn);
+  color: var(--dempet);
+  font-weight: bold;
+}
+
+/* "Sist levert" er sekundær info: dempet tekst */
+.liste-levert .nummer {
   color: var(--dempet);
 }
 
-.liste-levert .nummer {
-  font-size: 1.4rem;
+/* Avvist av truckfører: rød tekst og rød stripe, så plukker ser at den må sendes på nytt */
+.liste-levert li.avvist {
+  box-shadow: inset 4px 0 0 var(--feil);
 }
 
-.liste-levert .tid {
-  font-size: 1.1rem;
+.liste-levert li.avvist .tid {
+  color: var(--feil);
+  font-weight: bold;
 }
 
 /* Ny bestilling hos truckfører: blinker oransje tre ganger */
