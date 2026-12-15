@@ -481,6 +481,13 @@ document.getElementById("bestill-skjema").addEventListener("submit", (e) => {
     return; // feltet beholdes så plukker kan rette det
   }
 
+  // Venter samme nummer allerede hos truckfører? Da sender vi det ikke en gang til.
+  if (sisteData.some((b) => b.status === "ny" && b.nummer === nummer)) {
+    visMelding(nummer + " er allerede bestilt", "feil");
+    varenummerFelt.value = ""; // klar for neste
+    return;
+  }
+
   // Firestore viser bestillingen lokalt med en gang og sender den i bakgrunnen.
   // Vi venter derfor ikke på svar før vi gir kvittering – bare hvis det feiler.
   leggTilBestilling(nummer).catch((err) => {
