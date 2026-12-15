@@ -28,6 +28,7 @@
   --dempet: #4a5a70;
   --kant: #9fb0c6;
   --ok: #13702f;
+  --venter: #8a4b00;     /* mørk oransje tekst – lesbar på hvitt */
   --feil: #b00020;
 
   --knapp-hoyde: 4rem; /* ca. 64 px – lett å treffe med hansker */
@@ -191,13 +192,27 @@ legend {
 
 /* ---------- Feilbanner øverst ---------- */
 #feil-banner {
-  margin: 0;
-  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
   background: var(--feil);
   color: var(--hvit);
   font-size: 1.2rem;
   font-weight: bold;
   text-align: center;
+}
+
+/* OK-knappen: hvit kant på rød bakgrunn, litt mindre enn vanlige knapper */
+#feil-banner button {
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  font-size: 1.1rem;
+  background: transparent;
+  color: var(--hvit);
+  border-color: var(--hvit);
 }
 
 /* ---------- Blå topplinje på plukker/truck ---------- */
@@ -262,6 +277,23 @@ header .logg-ut {
 
 #bestill-melding.feil {
   color: var(--feil);
+}
+
+/* "Sender …" / "venter på nett": mørk oransje, så den skiller seg fra grønn "Sendt" */
+#bestill-melding.venter {
+  color: var(--venter);
+}
+
+/* Bestilling som ennå ikke er bekreftet av serveren: stiplet kant og oransje tekst */
+.liste li.ikke-lagret {
+  border-style: dashed;
+  border-left-style: solid;
+  border-left-color: var(--oransje);
+}
+
+.liste li.ikke-lagret .tid {
+  color: var(--venter);
+  font-weight: bold;
 }
 
 /* ---------- Lister som kort ---------- */

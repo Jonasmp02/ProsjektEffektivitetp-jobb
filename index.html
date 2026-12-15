@@ -10,8 +10,13 @@
 </head>
 <body>
 
-  <!-- Feil fra databasen/nettet vises her, over alle skjermene -->
-  <p id="feil-banner" role="alert" hidden></p>
+  <!-- Banner over alle skjermene:
+       - "ingen kontakt": forsvinner av seg selv når nettet er tilbake
+       - feil (f.eks. avvist av databasen): blir stående til man trykker OK -->
+  <div id="feil-banner" role="alert" hidden>
+    <span id="feil-tekst"></span>
+    <button type="button" id="feil-lukk" hidden>OK</button>
+  </div>
 
   <!-- ============ 1. INNLOGGING ============ -->
   <section id="login-skjerm">
