@@ -274,6 +274,14 @@ header .logg-ut {
   letter-spacing: 0.1em;
 }
 
+/* Hjelpeteksten i tomt felt: svak grå, mindre og vanlig vekt, så den ikke ligner et nummer */
+.bestill-rad input::placeholder {
+  color: #9aa7b8;
+  font-size: 1.4rem;
+  font-weight: normal;
+  letter-spacing: normal;
+}
+
 .bestill-rad button {
   min-height: 5rem;
   min-width: 7rem;

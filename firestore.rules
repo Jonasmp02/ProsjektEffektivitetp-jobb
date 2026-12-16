@@ -21,13 +21,13 @@ service cloud.firestore {
       allow read: if erPlukker() || erTruck();
 
       // Opprette: bare plukker, bare status "ny", nøyaktig de fire feltene,
-      // varenummer som tekst med 1–12 siffer, og tidspunkt satt av serveren.
+      // varenummer som tekst med nøyaktig 8 siffer, og tidspunkt satt av serveren.
       // (Når vi legger til "navn" senere, må det legges til i hasOnly-lista her.)
       allow create: if erPlukker()
         && request.resource.data.keys().hasOnly(["nummer", "status", "opprettet", "gjortTid"])
         && request.resource.data.keys().hasAll(["nummer", "status", "opprettet", "gjortTid"])
         && request.resource.data.nummer is string
-        && request.resource.data.nummer.matches("^[0-9]{1,12}$")
+        && request.resource.data.nummer.matches("^[0-9]{8}$")
         && request.resource.data.status == "ny"
         && request.resource.data.opprettet == request.time
         && request.resource.data.gjortTid == null;

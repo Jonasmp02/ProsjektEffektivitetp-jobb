@@ -50,6 +50,10 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const bestillingerRef = collection(db, "bestillinger");
 
+// Varenumre er alltid 8 siffer. Sjekkes også i firestore.rules. Feltet i index.html
+// slipper med vilje inn flere tegn, så et ekstra siffer gir feilmelding i stedet for
+// å bli kuttet bort i stillhet.
+const VARENUMMER_LENGDE = 8;
 const ANTALL_SIST_LEVERT = 3; // så mange vises under "Sist levert" hos plukker
 const MAKS_I_KO = 5;          // så mange vises i køen under "Neste" hos truckfører
 const TREG_SENDING_MS = 3000; // etter så lang tid uten svar sier vi "venter på nett"
@@ -668,9 +672,18 @@ document.getElementById("bestill-skjema").addEventListener("submit", (e) => {
 
   if (nummer === "") return; // tomt felt: ingenting skjer
 
+  // Varenummeret er alltid nøyaktig VARENUMMER_LENGDE siffer. Feltet beholdes ved feil,
+  // så plukker kan rette det i stedet for å taste alt på nytt.
   if (!/^\d+$/.test(nummer)) {
     visMelding("Bare tall i varenummeret", "feil");
-    return; // feltet beholdes så plukker kan rette det
+    return;
+  }
+  if (nummer.length !== VARENUMMER_LENGDE) {
+    visMelding(
+      "Varenummeret må ha " + VARENUMMER_LENGDE + " siffer (du skrev " + nummer.length + ")",
+      "feil"
+    );
+    return;
   }
 
   // Venter samme nummer allerede hos truckfører? Da sender vi det ikke en gang til.
